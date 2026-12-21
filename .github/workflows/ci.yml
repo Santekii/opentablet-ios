@@ -10,7 +10,7 @@ on:
 jobs:
   build-and-test:
     name: Build & Test (iPhone 13 mini)
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
