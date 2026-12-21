@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    name: Build & Test (iPhone 13 mini)
+    runs-on: macos-14
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_15.4.app || true
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project
+        run: xcodegen generate
+
+      - name: Build (simulator)
+        run: |
+          xcodebuild build \
+            -scheme OpenTablet \
+            -configuration Release \
+            -destination 'platform=iOS Simulator,name=iPhone 13 mini' \
+            -derivedDataPath build/DerivedData
+
+      - name: Run tests
+        run: |
+          xcodebuild test \
+            -scheme OpenTablet \
+            -configuration Release \
+            -destination 'platform=iOS Simulator,name=iPhone 13 mini' \
+            -derivedDataPath build/DerivedData
+
+      - name: Upload .app artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenTablet-simulator
+          path: build/DerivedData/Build/Products/Release-iphonesimulator/OpenTablet.app
+          if-no-files-found: warn

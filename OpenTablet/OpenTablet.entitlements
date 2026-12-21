@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Локальная сеть (mDNS/Bonjour для моста, UDP-приём без ограничений) -->
+	<key>com.apple.security.device.network</key>
+	<true/>
+	<!-- Внешние аксессуары: USB-планшет через адаптер -->
+	<key>com.apple.external-accessory.wireless-adapter</key>
+	<true/>
+</dict>
+</plist>

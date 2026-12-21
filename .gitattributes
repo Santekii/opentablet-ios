@@ -1,0 +1,10 @@
+# Unix-переводы строк везде (build.sh должен работать на macOS)
+* text=auto eol=lf
+
+*.sh  text eol=lf
+Makefile text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.swift text eol=lf
+*.md text eol=lf
+*.plist text eol=lf

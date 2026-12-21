@@ -1,0 +1,65 @@
+name: OpenTablet
+options:
+  bundleIdPrefix: net.opentabletdriver
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    ENABLE_USER_SCRIPT_SANDBOXING: false
+targets:
+  OpenTablet:
+    type: application
+    platform: iOS
+    sources:
+      - path: OpenTablet
+        excludes:
+          - "OpenTablet.entitlements"
+          - "App/Info.plist"
+    info:
+      path: OpenTablet/App/Info.plist
+      properties:
+        CFBundleDevelopmentRegion: en
+        CFBundleDisplayName: OpenTablet
+        CFBundleShortVersionString: "1.0.0"
+        CFBundleVersion: "672"
+        UILaunchScreen: {}
+        UIRequiresFullScreen: false
+        UISupportedInterfaceOrientations~iphone:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        # Протоколы External Accessory. Для USB-HID планшетов через
+        # Lightning/USB-C адаптер приложение пробует открыть сессию по всем
+        # протоколам, которые заявляет аксессуар (см. AccessoryTransport).
+        UISupportedExternalAccessoryProtocols:
+          - com.apple.external-accessory.wireless-adapter
+          - com.apple.external-accessory.wireless-adapter.dongle
+          - net.opentabletdriver.hid
+          - com.huion.ea.protocol
+          - com.xppen.ea.protocol
+          - com.wacom.ea.protocol
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: net.opentabletdriver.OpenTablet
+        INFOPLIST_FILE: OpenTablet/App/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_ENTITLEMENTS: OpenTablet/OpenTablet.entitlements
+  OpenTabletTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: OpenTabletTests
+    dependencies:
+      - target: OpenTablet
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: net.opentabletdriver.OpenTabletTests
+        GENERATE_INFOPLIST_FILE: true
