@@ -1,0 +1,27 @@
+name: Probe runners
+
+on:
+  workflow_dispatch:
+
+jobs:
+  intel:
+    name: macOS Intel (macos-13)
+    runs-on: macos-13
+    steps:
+      - run: |
+          uname -m
+          sw_vers
+          ls -d /Applications/Xcode*.app
+          xcodebuild -version
+          xcrun simctl list devicetypes | grep -i "13 mini" || echo "no 13 mini devicetype"
+
+  arm:
+    name: macOS ARM (macos-latest)
+    runs-on: macos-latest
+    steps:
+      - run: |
+          uname -m
+          sw_vers
+          ls -d /Applications/Xcode*.app
+          xcodebuild -version
+          xcrun simctl list devicetypes | grep -i "13 mini" || echo "no 13 mini devicetype"
