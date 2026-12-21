@@ -15,7 +15,7 @@ on:
 jobs:
   build-and-test:
     name: Build & Test (iPhone 13 mini)
-    runs-on: macos-latest
+    runs-on: macos-13 # Intel: arm64-очередь macos-latest не выдаёт раннеры
     steps:
       - name: Checkout
         uses: actions/checkout@v4
