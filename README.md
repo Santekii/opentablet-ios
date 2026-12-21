@@ -1,9 +1,13 @@
 # OpenTablet для iOS
 
+[![CI](https://github.com/Santekii/opentablet-ios/actions/workflows/ci.yml/badge.svg)](https://github.com/Santekii/opentablet-ios/actions/workflows/ci.yml)
+
 Порт [OpenTabletDriver](https://opentabletdriver.net) на iPhone/iPad — маппинг графического
 планшета на экран с **настраиваемыми зонами** и **нормальными ориентациями**.
 Заточен под **iPhone 13 mini** (360×780 pt, вырез + home indicator), но работает на всём,
 где есть SwiftUI. Build `672`, UDP-порт моста по умолчанию — `6720`.
+
+Репозиторий: <https://github.com/Santekii/opentablet-ios>
 
 ## Что внутри
 
