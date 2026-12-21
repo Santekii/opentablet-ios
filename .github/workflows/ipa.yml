@@ -1,0 +1,57 @@
+name: Build IPA
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: 'Метка macOS-раннера'
+        default: 'macos-latest'
+        required: true
+      archs:
+        description: 'Архитектуры (универсальный пакет)'
+        default: 'arm64 arm64e'
+        required: true
+
+jobs:
+  ipa:
+    name: Build universal IPA (${{ github.event.inputs.archs || 'arm64 arm64e' }})
+    runs-on: ${{ inputs.runner || 'macos-latest' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project
+        run: xcodegen generate
+
+      - name: Archive (device, unsigned)
+        run: |
+          xcodebuild archive \
+            -scheme OpenTablet \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/OpenTablet.xcarchive \
+            ARCHS="${{ inputs.archs || 'arm64 arm64e' }}" \
+            ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+
+      - name: Package IPA
+        run: |
+          mkdir -p build/Payload
+          cp -R build/OpenTablet.xcarchive/Products/Applications/OpenTablet.app build/Payload/
+          cd build
+          zip -qry OpenTablet.ipa Payload
+          echo "---- Архитектуры бинарника ----"
+          lipo -info build/Payload/OpenTablet.app/OpenTablet || true
+          ls -lh OpenTablet.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenTablet-ipa-universal
+          path: build/OpenTablet.ipa
+          if-no-files-found: error
