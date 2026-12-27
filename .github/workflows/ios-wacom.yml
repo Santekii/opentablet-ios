@@ -121,23 +121,40 @@ jobs:
           EXEC="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist")"
           echo "App bundle: $APP"
           echo "Main executable: $EXEC"
-          ls -la "$APP" | head -40
+          ls -la "$APP" | sed -n '1,40p'
 
-          command -v ldid >/dev/null 2>&1 || brew install ldid
+          # ldid from Procursus (the same tool TrollStore uses) embeds the entitlements into the Mach-O signature
+          # blob as a fake/ad-hoc signature. The official release binary is pinned by version and SHA-256:
+          # Homebrew's ldid formula has no x86_64 macOS bottle, so brew would try to build it from source.
+          LDID_TAG="v2.1.5-procursus8"
+          case "$(uname -m)" in
+            arm64)  LDID_ASSET="ldid_macosx_arm64";  LDID_SHA256="99b8c3052c188184e259b9c512f8ceb7c40ca89e44c99bb96b38c4bd635ff4df" ;;
+            x86_64) LDID_ASSET="ldid_macosx_x86_64"; LDID_SHA256="d15baf446b7908b202210f3d852e8ba794c6fba4d7f83fe55f9db89b2a2ff9f6" ;;
+            *) echo "::error::Unsupported runner architecture: $(uname -m)"; exit 1 ;;
+          esac
+          mkdir -p "$RUNNER_TEMP/ldid"
+          LDID="$RUNNER_TEMP/ldid/ldid"
+          curl -fsSL --retry 3 -o "$LDID" "https://github.com/ProcursusTeam/ldid/releases/download/${LDID_TAG}/${LDID_ASSET}"
+          echo "${LDID_SHA256}  ${LDID}" | shasum -a 256 -c -
+          chmod +x "$LDID"
 
           ENT="$PWD/overlay/ios-overlay/osu.iOS/Entitlements.plist"
           # TrollStore reads the entitlements back from the main binary and re-signs the whole bundle with them,
           # so signing just the main executable here is enough (frameworks are handled by TrollStore's ldid pass).
-          ldid -S"$ENT" "$APP/$EXEC"
+          "$LDID" -S"$ENT" "$APP/$EXEC"
 
+          EMBEDDED="dist/entitlements-embedded.plist"
+          "$LDID" -e "$APP/$EXEC" > "$EMBEDDED"
           echo "---- Entitlements embedded into $EXEC ----"
-          ldid -e "$APP/$EXEC"
+          cat "$EMBEDDED"
 
           # Make sure the binary really carries the HID entitlements.
-          ldid -e "$APP/$EXEC" | grep -q 'com.apple.private.hid.client.manager'
-          ldid -e "$APP/$EXEC" | grep -q 'com.apple.hid.manager.user-access-device'
-          ldid -e "$APP/$EXEC" | grep -q 'com.apple.private.security.no-sandbox'
+          grep -q 'com.apple.private.hid.client.manager' "$EMBEDDED"
+          grep -q 'com.apple.hid.manager.user-access-device' "$EMBEDDED"
+          grep -q 'com.apple.private.security.no-sandbox' "$EMBEDDED"
+          grep -q 'com.apple.private.hid.client.event-dispatch' "$EMBEDDED"
 
+          rm -f "dist/osu-wacom-${OSU_VERSION}.ipa"
           (cd dist/work && zip -qry "../osu-wacom-${OSU_VERSION}.ipa" Payload)
           ls -lh dist/*.ipa
           shasum -a 256 dist/*.ipa | tee dist/sha256.txt
@@ -160,4 +177,15 @@ jobs:
           name: ${{ env.ARTIFACT_NAME }}
           path: dist/osu-wacom-*.ipa
           if-no-files-found: error
+          retention-days: 90
+
+      # If anything after the (very long) publish step fails, keep the unsigned IPA from that run so it can be
+      # fakesigned by hand instead of paying for another full AOT build.
+      - name: Upload unsigned IPA as a fallback
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: osu-wacom-ios27-ipa-unsigned
+          path: osu-src/osu.iOS/bin/**/publish/*.ipa
+          if-no-files-found: ignore
           retention-days: 90
