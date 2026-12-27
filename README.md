@@ -94,7 +94,7 @@
 
 ### Сборка из исходников
 
-Workflow [`.github/workflows/ios-wacom.yml`](.github/workflows/ios-wacom.yml) (GitHub Actions, раннер `macos-26`, Xcode 26.6):
+Workflow [`.github/workflows/ios-wacom.yml`](.github/workflows/ios-wacom.yml) (GitHub Actions, раннер `macos-26-intel`, Xcode 26.6):
 
 1. чекаутит `ppy/osu` на закреплённый коммит `fbbb469a0f91864804a1bd2b1f39a03b020a8add` (`2026.1223.1-lazer`);
 2. накатывает `ios-overlay/` скриптом `ios-overlay/apply.sh` (заменяет `osu.iOS/AppDelegate.cs`, `Info.plist`, `Entitlements.plist`, `osu.iOS.csproj`, добавляет `OsuIOSGameHost.cs` и `WacomTablet/*`);

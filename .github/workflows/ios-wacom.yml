@@ -26,8 +26,8 @@ env:
   OSU_VERSION: 2026.1223.1-lazer
   DOTNET_VERSION: 10.0.100
   # Microsoft.iOS 26.5.10318 (from workload set 10.112.0) + Xcode 26.6, the newest pair available on the
-  # generally-available macos-26 runner image. ppy.osu.Framework.iOS itself targets net10.0-ios26.0, so the
-  # iOS 27 SDK is not required to build it.
+  # macOS 26 runner images. ppy.osu.Framework.iOS itself targets net10.0-ios26.0, so the iOS 27 SDK is not
+  # required to build it.
   IOS_WORKLOAD_VERSION: 10.112.0
   XCODE_APP: /Applications/Xcode_26.6.app
   ARTIFACT_NAME: osu-wacom-ios27-ipa
@@ -35,9 +35,10 @@ env:
 jobs:
   build:
     name: Build Wacom-enabled osu! IPA
-    # The xcode-27 image could not be acquired for this repository (GitHub cancelled the job after 15 minutes of
-    # queueing with "not acquired by Runner of type hosted"), so the build runs on the GA macos-26 image instead.
-    runs-on: macos-26
+    # Attempts on the arm64 images ("xcode-27" and "macos-26") were cancelled by GitHub after 15 minutes of queueing
+    # with "The job was not acquired by Runner of type hosted"; the Intel macOS 26 image is the one that is actually
+    # handed out to this repository, so the build runs there (Xcode 26.6 and iOS workload 10.112.0 are installed on it).
+    runs-on: macos-26-intel
     # Release AOT publish of osu!iOS is slow (tens of minutes on the hosted runner); keep plenty of headroom.
     timeout-minutes: 300
 
