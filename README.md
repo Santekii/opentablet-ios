@@ -99,10 +99,10 @@ Workflow [`.github/workflows/ios-wacom.yml`](.github/workflows/ios-wacom.yml) (G
 1. чекаутит `ppy/osu` на закреплённый коммит `fbbb469a0f91864804a1bd2b1f39a03b020a8add` (`2026.1223.1-lazer`);
 2. накатывает `ios-overlay/` скриптом `ios-overlay/apply.sh` (заменяет `osu.iOS/AppDelegate.cs`, `Info.plist`, `Entitlements.plist`, `osu.iOS.csproj`, добавляет `OsuIOSGameHost.cs` и `WacomTablet/*`);
 3. гоняет `tests/WacomLogicTests` (парсер репортов, конфиг, маппер — `dotnet run --project tests/WacomLogicTests`);
-4. ставит .NET SDK 10.0.100 + workload `ios 10.112.0` (Microsoft.iOS 26.5.10318, рассчитан на Xcode 26.6), выбирает Xcode 26.6 и собирает `dotnet publish osu.iOS/osu.iOS.csproj -c Release -f net10.0-ios -r ios-arm64 -p:Version=2026.1223.1-lazer -p:EnableCodeSigning=false -p:BuildIpa=true` (`ppy.osu.Framework.iOS` сам собран под `net10.0-ios26.0`, SDK 27 для сборки не нужен);
+4. ставит .NET SDK 10.0.100 + workload-сет `ios 10.0.112` (Microsoft.iOS 26.5.10318, рассчитан на Xcode 26.6), выбирает Xcode 26.6 и собирает `dotnet publish osu.iOS/osu.iOS.csproj -c Release -f net10.0-ios -r ios-arm64 -p:Version=2026.1223.1-lazer -p:EnableCodeSigning=false -p:BuildIpa=true` (`ppy.osu.Framework.iOS` сам собран под `net10.0-ios26.0`, SDK 27 для сборки не нужен);
 5. распаковывает IPA, подписывает главный бинарник `ldid -S ios-overlay/osu.iOS/Entitlements.plist`, проверяет, что entitlements внутри, запаковывает `osu-wacom-2026.1223.1-lazer.ipa` и заливает артефактом `osu-wacom-ios27-ipa` (хранится 90 дней).
 
-Проверить логику можно на любой ОС: `dotnet run --project tests/WacomLogicTests -c Release`. Для сборки IPA нужен macOS с Xcode 26.6 и .NET 10 (workload `ios 10.112.0`) — проще всего запушить изменения в `ios-overlay/**` или нажать Run workflow у `ios-wacom.yml`.
+Проверить логику можно на любой ОС: `dotnet run --project tests/WacomLogicTests -c Release`. Для сборки IPA нужен macOS с Xcode 26.6 и .NET 10 (workload-сет `ios 10.0.112`) — проще всего запушить изменения в `ios-overlay/**` или нажать Run workflow у `ios-wacom.yml`.
 
 Файлы оверлея:
 
