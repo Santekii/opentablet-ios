@@ -35,6 +35,9 @@ namespace osu.iOS.WacomTablet
     {
         public const string ConfigFileName = "wacom-tablet.json";
         public const string StatusFileName = "wacom-tablet-status.json";
+        public const string LogFileName = "wacom-tablet-log.txt";
+
+        private const long max_log_bytes = 128 * 1024;
 
         private const double timer_interval_ms = 500;
         private const double config_poll_min_interval_ms = 200;
@@ -83,6 +86,9 @@ namespace osu.iOS.WacomTablet
         private string documentsDir = string.Empty;
         private string configPath = string.Empty;
         private string statusPath = string.Empty;
+        private string logPath = string.Empty;
+        private long logSize = -1;
+        private string? logWriteError;
 
         // ---- configuration state
         private WacomConfig activeConfig = WacomConfig.CreateDefault();
@@ -167,6 +173,7 @@ namespace osu.iOS.WacomTablet
 
             configPath = Path.Combine(documentsDir, ConfigFileName);
             statusPath = Path.Combine(documentsDir, StatusFileName);
+            logPath = Path.Combine(documentsDir, LogFileName);
 
             Log($"[wacom] starting: config={configPath} status={statusPath}", LogLevel.Important);
 
@@ -623,6 +630,52 @@ namespace osu.iOS.WacomTablet
 
         // ------------------------------------------------------------------ status file
 
+        // ------------------------------------------------------------------ diagnostics
+
+        /// <summary>
+        /// Same as <see cref="InputHandler.Log"/>, but important messages are also appended to
+        /// <c>Documents/wacom-tablet-log.txt</c> so the tablet can be diagnosed straight from the Files app
+        /// (osu!'s own logs live outside the folder that iOS exposes in Files).
+        /// </summary>
+        private new void Log(string message, LogLevel level = LogLevel.Verbose, Exception? exception = null)
+        {
+            base.Log(message, level, exception);
+
+            if (level != LogLevel.Important && level != LogLevel.Error)
+                return;
+
+            AppendDiagnosticLog(message, exception);
+        }
+
+        private void AppendDiagnosticLog(string message, Exception? exception)
+        {
+            if (string.IsNullOrEmpty(logPath))
+                return;
+
+            try
+            {
+                string text = $"{DateTime.UtcNow:yyyy-MM-dd HH:mm:ss.fff}Z {message}{(exception != null ? " | " + exception.Message : string.Empty)}{Environment.NewLine}";
+                int byteCount = Encoding.UTF8.GetByteCount(text);
+
+                if (logSize < 0)
+                    logSize = File.Exists(logPath) ? new FileInfo(logPath).Length : 0;
+
+                if (logSize + byteCount > max_log_bytes)
+                {
+                    File.Delete(logPath);
+                    logSize = 0;
+                }
+
+                File.AppendAllText(logPath, text, new UTF8Encoding(false));
+                logSize += byteCount;
+                logWriteError = null;
+            }
+            catch (Exception e)
+            {
+                logWriteError = e.Message;
+            }
+        }
+
         private void MarkStatusDirty() => statusDirty = true;
 
         private void WriteStatusNow()
@@ -680,6 +733,7 @@ namespace osu.iOS.WacomTablet
                     WindowHeight = window?.ClientSize.Height ?? 0,
                     WindowActive = IsWindowActive(),
                     StatusWriteError = statusWriteError,
+                    LogWriteError = logWriteError,
                 };
 
                 string json = JsonSerializer.Serialize(snapshot, WacomConfig.JsonOptions);
@@ -727,6 +781,7 @@ namespace osu.iOS.WacomTablet
             public int WindowHeight { get; set; }
             public bool WindowActive { get; set; }
             public string? StatusWriteError { get; set; }
+            public string? LogWriteError { get; set; }
         }
 
         private sealed class StatusDevice
