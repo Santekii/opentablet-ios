@@ -5,3 +5,6 @@ OpenTablet.xcodeproj/
 xcuserdata/
 DerivedData/
 .swiftpm/
+
+tests/**/bin/
+tests/**/obj/

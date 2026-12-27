@@ -1,0 +1,156 @@
+name: Wacom osu! iOS IPA (TrollStore27)
+
+# Builds osu!lazer for iOS from the pinned ppy/osu tag with the OpenTablet-OSU overlay
+# (USB Wacom CTL-672 -> absolute cursor + left click, see ios-overlay/osu.iOS/WacomTablet/),
+# then fakesigns the app binary with the HID/IOKit entitlements the tablet needs.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "ios-overlay/**"
+      - "tests/**"
+      - ".github/workflows/ios-wacom.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-wacom-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # ppy/osu tag 2026.1223.1-lazer. The overlay (osu.iOS.csproj / Info.plist / AppDelegate.cs) is pinned to this commit.
+  OSU_COMMIT: fbbb469a0f91864804a1bd2b1f39a03b020a8add
+  OSU_VERSION: 2026.1223.1-lazer
+  DOTNET_VERSION: 10.0.100
+  IOS_WORKLOAD_VERSION: 10.0.402
+  ARTIFACT_NAME: osu-wacom-ios27-ipa
+
+jobs:
+  build:
+    name: Build Wacom-enabled osu! IPA
+    # Xcode 27 only lives on the xcode-27 runner image; the .NET iOS workload and Xcode must match ppy/osu CI.
+    runs-on: xcode-27
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout overlay repo
+        uses: actions/checkout@v6
+        with:
+          path: overlay
+
+      - name: Checkout ppy/osu at the pinned commit
+        uses: actions/checkout@v6
+        with:
+          repository: ppy/osu
+          ref: ${{ env.OSU_COMMIT }}
+          path: osu-src
+          fetch-depth: 1
+
+      - name: Apply OpenTablet-OSU overlay
+        run: bash overlay/ios-overlay/apply.sh "$PWD/osu-src"
+
+      - name: Install .NET 10
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Run pure-logic tests (config, mapper, report parser)
+        run: dotnet run --project overlay/tests/WacomLogicTests/WacomLogicTests.csproj -c Release
+
+      - name: Select Xcode 27.0 and install the iOS workload
+        working-directory: osu-src
+        run: |
+          set -euo pipefail
+          sudo xcode-select -s /Applications/Xcode_27.0.app/Contents/Developer
+          xcodebuild -version
+          dotnet workload install ios --version "$IOS_WORKLOAD_VERSION"
+
+      - name: Publish unsigned IPA
+        working-directory: osu-src
+        run: |
+          set -euo pipefail
+          dotnet publish osu.iOS/osu.iOS.csproj \
+            -c Release \
+            -f net10.0-ios \
+            -r ios-arm64 \
+            -p:Version="$OSU_VERSION" \
+            -p:EnableCodeSigning=false \
+            -p:CodesignKey= \
+            -p:CodesignProvision= \
+            -p:CodesignRequireProvisioningProfile=false \
+            -p:BuildIpa=true
+
+      - name: Fakesign main binary with HID/IOKit entitlements
+        run: |
+          set -euo pipefail
+          mkdir -p dist/work
+
+          IPA="$(find osu-src/osu.iOS/bin -name '*.ipa' -print -quit || true)"
+          if [ -n "$IPA" ]; then
+            echo "Using IPA produced by dotnet publish: $IPA"
+            unzip -q "$IPA" -d dist/work
+          else
+            APP="$(find osu-src/osu.iOS/bin -name '*.app' -type d -print -quit || true)"
+            if [ -z "$APP" ]; then
+              echo "::error::Neither .ipa nor .app found under osu-src/osu.iOS/bin"
+              find osu-src/osu.iOS/bin -maxdepth 6 | head -100 || true
+              exit 1
+            fi
+            echo "No .ipa produced; packaging $APP manually"
+            mkdir -p dist/work/Payload
+            cp -R "$APP" dist/work/Payload/
+          fi
+
+          APP="$(find dist/work/Payload -maxdepth 1 -name '*.app' -type d -print -quit)"
+          if [ -z "$APP" ]; then
+            echo "::error::No .app found inside the IPA"
+            find dist/work -maxdepth 4 | head -100 || true
+            exit 1
+          fi
+
+          EXEC="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist")"
+          echo "App bundle: $APP"
+          echo "Main executable: $EXEC"
+          ls -la "$APP" | head -40
+
+          command -v ldid >/dev/null 2>&1 || brew install ldid
+
+          ENT="$PWD/overlay/ios-overlay/osu.iOS/Entitlements.plist"
+          # TrollStore reads the entitlements back from the main binary and re-signs the whole bundle with them,
+          # so signing just the main executable here is enough (frameworks are handled by TrollStore's ldid pass).
+          ldid -S"$ENT" "$APP/$EXEC"
+
+          echo "---- Entitlements embedded into $EXEC ----"
+          ldid -e "$APP/$EXEC"
+
+          # Make sure the binary really carries the HID entitlements.
+          ldid -e "$APP/$EXEC" | grep -q 'com.apple.private.hid.client.manager'
+          ldid -e "$APP/$EXEC" | grep -q 'com.apple.hid.manager.user-access-device'
+          ldid -e "$APP/$EXEC" | grep -q 'com.apple.private.security.no-sandbox'
+
+          (cd dist/work && zip -qry "../osu-wacom-${OSU_VERSION}.ipa" Payload)
+          ls -lh dist/*.ipa
+          shasum -a 256 dist/*.ipa | tee dist/sha256.txt
+
+          {
+            echo "### osu! + Wacom IPA (iOS 27 / TrollStore27)"
+            echo ""
+            echo "- ppy/osu: \`${OSU_VERSION}\` (\`${OSU_COMMIT}\`)"
+            echo "- artifact: \`${ARTIFACT_NAME}\` -> \`osu-wacom-${OSU_VERSION}.ipa\`"
+            echo "- fakesigned with: \`ios-overlay/osu.iOS/Entitlements.plist\`"
+            echo ""
+            echo '```'
+            cat dist/sha256.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.ARTIFACT_NAME }}
+          path: dist/osu-wacom-*.ipa
+          if-no-files-found: error
+          retention-days: 90

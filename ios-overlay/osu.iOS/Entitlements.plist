@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!--
+        OpenTablet-OSU entitlements for a USB Wacom tablet on iOS (TrollStore27 / fakesigned builds only).
+        Stock sideloading (Sideloadly + free / paid developer certificate) cannot grant these private entitlements.
+
+        The main app binary is fakesigned with this file (`ldid -S Entitlements.plist osu!`) in CI. TrollStore reads the
+        entitlements back from the binary when installing and re-signs the bundle with them, so they survive installation.
+
+        Deliberately NOT included: get-task-allow, task_for_pid-allow, com.apple.private.cs.debugger,
+        dynamic-codesigning, com.apple.private.skip-library-validation (require developer mode or are banned on
+        iOS 15+ on A12+ devices and would make the app crash on launch).
+    -->
+
+    <!-- Run with platform-app privileges so the private HID / IOKit entitlements below are honoured. -->
+    <key>platform-application</key>
+    <true/>
+
+    <!-- No sandbox: needed to open IOKit HID user clients. -->
+    <key>com.apple.private.security.no-sandbox</key>
+    <true/>
+    <!-- ...while still keeping access to the app's own data container (Documents/wacom-tablet.json lives there). -->
+    <key>com.apple.private.security.storage.AppDataContainers</key>
+    <true/>
+
+    <!-- IOKit user client classes used by the HID stack (IOHIDManager / IOHIDDevice live in IOHIDLibUserClient). -->
+    <key>com.apple.security.iokit-user-client-class</key>
+    <array>
+        <string>IOHIDLibUserClient</string>
+        <string>IOHIDEventServiceUserClient</string>
+    </array>
+    <key>com.apple.security.exception.iokit-user-client-class</key>
+    <array>
+        <string>IOHIDLibUserClient</string>
+        <string>IOHIDEventServiceUserClient</string>
+    </array>
+
+    <!-- HID manager access: enumerate USB HID devices (IOHIDManager) and open the Wacom tablet. -->
+    <key>com.apple.private.hid.client.manager</key>
+    <true/>
+    <key>com.apple.private.hid.client.event-dispatch</key>
+    <true/>
+    <key>com.apple.private.hid.client.event-filter</key>
+    <true/>
+    <key>com.apple.hid.manager.user-access-device</key>
+    <true/>
+    <key>com.apple.hid.manager.user-access-protected</key>
+    <true/>
+    <key>com.apple.hid.manager.user-access-privileged</key>
+    <true/>
+
+    <!-- Standard (non-private) entitlements of the regular osu! iOS build; allow osu! to use more memory. -->
+    <key>com.apple.developer.kernel.increased-memory-limit</key>
+    <true/>
+    <key>com.apple.developer.kernel.extended-virtual-addressing</key>
+    <true/>
+</dict>
+</plist>
