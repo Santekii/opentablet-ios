@@ -33,7 +33,8 @@ jobs:
     name: Build Wacom-enabled osu! IPA
     # Xcode 27 only lives on the xcode-27 runner image; the .NET iOS workload and Xcode must match ppy/osu CI.
     runs-on: xcode-27
-    timeout-minutes: 120
+    # Release AOT publish of osu!iOS is slow (tens of minutes on the hosted runner); keep plenty of headroom.
+    timeout-minutes: 300
 
     steps:
       - name: Checkout overlay repo
